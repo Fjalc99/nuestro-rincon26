@@ -44,6 +44,8 @@ nav{top:14px;bottom:14px;left:14px;right:auto;width:210px;flex-direction:column;
 nav button{flex:0 0 auto;text-align:left;font-size:1rem;padding:10px 14px}nav button b{display:inline;font-size:1.05rem;margin-right:10px}
 nav .marca{display:block;font:600 1.4rem "Playfair Display",Georgia,serif;padding:4px 10px 14px}
 body{padding-left:238px}main{padding:24px 28px 40px}}
+.grid button.alta{background:#f59e42;color:#2b1400}.grid button.media{background:#fbe08a;color:#2b1f00}.grid button.ovu{border:3px solid #7a1fa2;font-weight:800}
+.ley{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
 </style>
 </head>
 <body>
@@ -169,6 +171,39 @@ const resumen=x=>x?`${esc(x.animo||'')} ${+x.agua||0} vasos${x.sueno?' · '+esc(
 const dePareja=()=>pareja.map(p=>`<div class="card"><h2>${esc(p.nombre||'Tu pareja')}</h2><p>Hoy: ${resumen(p.dias?.[hoy()])}</p>${Object.keys(p.dias||{}).sort().reverse().filter(d=>d!==hoy()).slice(0,7).map(d=>`<div class="row"><span>${fmt(d)}</span><span>${resumen(p.dias[d])}</span></div>`).join('')}</div>`).join('')||'<div class="card"><span class="mut">Cuando tu pareja apunte algo, saldrá aquí.</span></div>';
 function reglaPareja(){return pareja.filter(p=>p.reglas?.length).map(p=>{const m=D.reglas;D.reglas=p.reglas;const c=ciclo(),en=enRegla(hoy());D.reglas=m;
   return `<div class="card"><h2>Regla de ${esc(p.nombre||'tu pareja')}</h2>${en?'<div class="big">Con la regla</div>':`Próxima prevista: <b>${fmt(c.prox)}</b>`}</div>`}).join('')}
+// Estimación por calendario: ovulación unos 14 días antes de la siguiente regla.
+function fertil(s){
+  const inicios=D.reglas.map(x=>x.ini).sort(), c=ciclo();
+  if(!c.ult||s<inicios[0]) return null;
+  let sig=inicios.find(i=>i>s);
+  if(!sig){sig=c.prox;for(let i=0;i<12&&sig<=s;i++)sig=add(sig,c.largo);if(sig<=s)return null}
+  const d=diff(add(sig,-14),s);
+  if(d<-21||d>13) return null;
+  return {ovu:d===0,nivel:d>=-5&&d<=1?'alta':(d>=-7&&d<=2?'media':'baja')};
+}
+function calRegla(){
+  const otros=pareja.filter(p=>p.reglas?.length);
+  let q=otros.find((p,i)=>st.quien===i);
+  if(!q&&st.quien!=='yo'&&!D.reglas.length) q=otros[0];
+  const mias=D.reglas; if(q) D.reglas=q.reglas;
+  try{
+    const [y,m]=st.mes.split('-').map(Number), ini=(new Date(y,m-1,1).getDay()+6)%7, n=new Date(y,m,0).getDate();
+    const info=s=>{const r=enRegla(s), prev=!r&&prevista(s), f=fertil(s);
+      return {r,prev,f,texto:[r?'Regla':prev?'Regla prevista':'',f?.ovu?'Ovulación estimada':'',f?{alta:'Riesgo de embarazo ALTO',media:'Riesgo de embarazo medio',baja:'Riesgo de embarazo más bajo, pero no nulo'}[f.nivel]:'Sin datos para estimar el riesgo'].filter(Boolean).join(' · ')}};
+    let g=['L','M','X','J','V','S','D'].map(d=>`<span class="mut">${d}</span>`).join('')+'<span></span>'.repeat(ini);
+    for(let d=1;d<=n;d++){const s=st.mes+'-'+String(d).padStart(2,'0'), i=info(s);
+      const cl=[i.r?'p':i.f&&i.f.nivel!=='baja'?i.f.nivel:i.prev?'f':'',i.f?.ovu?'ovu':'',s===hoy()?'hoy':'',s===st.sel?'sel':''].join(' ');
+      g+=`<button data-a="dia" data-d="${s}" class="${cl}" aria-label="${fmt(s)}: ${i.texto}">${d}</button>`}
+    const t=new Date(y,m-1,1).toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+    const ley=(c,x)=>`<div><span class="ley" style="${c}"></span>${x}</div>`;
+    return `<div class="card">${otros.length?`<div class="chips"><button data-a="quien" data-t="yo" class="${q?'':'on'}">Mi ciclo</button>${otros.map((p,i)=>`<button data-a="quien" data-t="${i}" class="${q===p?'on':''}">${esc(p.nombre||'Tu pareja')}</button>`).join('')}</div>`:''}
+    <h2>Hoy: ${info(hoy()).texto}</h2>
+    <div class="row"><button class="sec" data-a="mes" data-n="-1" aria-label="Mes anterior">‹</button><b>${t}</b><button class="sec" data-a="mes" data-n="1" aria-label="Mes siguiente">›</button></div><div class="grid">${g}</div>
+    <p><b>${fmt(st.sel)}:</b> ${info(st.sel).texto}</p>
+    <div class="mut">${ley('background:var(--per)','Regla')}${ley('border:2px dashed var(--acc)','Regla prevista')}${ley('background:#f59e42','Riesgo alto')}${ley('background:#fbe08a','Riesgo medio')}${ley('border:3px solid #7a1fa2','Ovulación estimada')}</div>
+    <p class="mut">⚠️ Es una estimación por fechas: la ovulación puede adelantarse o retrasarse. No hay días seguros y no sirve como anticonceptivo. Usad protección; si hubo un riesgo, preguntad en la farmacia por la píldora del día después cuanto antes.</p></div>`;
+  } finally {D.reglas=mias}
+}
 const V={
 historia(){return `<h1>Nuestra historia 💞</h1><div class="card">${inp('htit','text','Qué pasó')}${inp('hfecha','date')}<textarea data-k="htxt" rows="3" placeholder="Cuéntalo…" aria-label="Recuerdo">${esc(st.draft.htxt||'')}</textarea><span class="mut">Foto (opcional)</span><input type="file" accept="image/*" data-foto="historia" aria-label="Foto del recuerdo">${st.draft.hfoto?`<img src="${esc(st.draft.hfoto)}" alt="Foto elegida" style="max-width:160px;border-radius:12px;display:block;margin-bottom:8px">`:''}<button data-a="recuerdo">Guardar momento</button></div>
 <div class="fotos">${[...D.historia].sort((a,b)=>a.fecha<b.fecha?1:-1).map(m=>`<div class="card">${m.foto?`<img src="${esc(m.foto)}" alt="">`:''}<h2>${esc(m.titulo)}</h2><div class="mut">${fmt(m.fecha)}</div><p style="white-space:pre-wrap">${esc(m.texto)}</p>${del('historia',m.id)}</div>`).join('')}</div>`},
@@ -214,7 +249,7 @@ fechas(){
   <div class="card">${l.map(x=>filaF(...x)).join('')||'<span class="mut">Sin fechas todavía.</span>'}</div>`},
 regla(){
   const c=ciclo(), l=[...D.reglas].sort((a,b)=>a.ini<b.ini?1:-1);
-  return `<h1>Regla</h1><div class="card"><h2>Apuntar una regla</h2><span class="mut">Primer día</span>${inp('ini','date')}<span class="mut">Último día (puedes dejarlo vacío)</span>${inp('fin','date')}<button data-a="regla">Guardar</button></div>
+  return `<h1>Regla</h1>${calRegla()}<div class="card"><h2>Apuntar una regla</h2><span class="mut">Primer día</span>${inp('ini','date')}<span class="mut">Último día (puedes dejarlo vacío)</span>${inp('fin','date')}<button data-a="regla">Guardar</button></div>
   ${modo==='nube'?`<div class="card"><h2>Compartir con mi pareja</h2><p class="mut">${comparte?'Tu pareja puede ver tus reglas.':'Ahora solo las ves tú.'}</p><button data-a="comparte">${comparte?'Dejar de compartir':'Compartir mi regla'}</button></div>`:''}${reglaPareja()}
   <div class="card">Ciclo: <b>${c.largo} días</b> · Duración: <b>${c.dur} días</b><p class="mut">${c.datos?'Media de tus últimos ciclos.':'Valor orientativo hasta tener dos reglas apuntadas.'} La previsión es una estimación y no sirve como método anticonceptivo.</p></div>
   <div class="card">${l.map(x=>`<div class="row"><div><b>${fmt(x.ini)}</b><div class="mut">${x.fin?'hasta el '+fmt(x.fin):'sin último día'}</div></div><div>${x.fin?'':`<button data-a="fin" data-id="${x.id}">Terminó hoy</button> `}${del('reglas',x.id)}</div></div>`).join('')||'<span class="mut">Sin registros todavía.</span>'}</div>`},
@@ -242,6 +277,7 @@ document.addEventListener('click',e=>{
   const arm=st.arm; st.arm=null;
   if(a==='tab'){st.tab=t;scrollTo(0,0)}
   if(a==='dia')st.sel=d;
+  if(a==='quien')st.quien=t==='yo'?'yo':+t;
   if(a==='mes'){const q=par(st.mes+'-01');q.setMonth(q.getMonth()+ +n);st.mes=iso(q).slice(0,7)}
   if(a==='del'){if(arm===id){D[t]=D[t].filter(i=>i.id!==id);save()}else st.arm=id}
   if(a==='fecha'){const f=d||x.fecha;
