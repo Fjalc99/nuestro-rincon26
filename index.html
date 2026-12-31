@@ -89,6 +89,7 @@ async function conectar(){
   const aviso=setTimeout(()=>{st.msg='Todavía no se pueden cargar vuestros datos.';render()},10000);
   const listo=(k,snap)=>{if(snap.metadata.fromCache&&modo!=='nube')return false;vistos.add(k);return true};
   const fin=()=>{if(vistos.size===COMUN.length+3){if(modo!=='nube'){modo='nube';st.msg='';clearTimeout(aviso);
+      if(nombre&&!known.salud){known.salud=JSON.stringify(miSalud());const v=JSON.parse(known.salud);escribir(()=>db.doc('salud/'+yo).set(v))}
       const hay=COMUN.some(k=>local[k].length)||local.reglas.length||local.notas.length||Object.keys(local.salud).length;
       st.local=hay&&!known.priv?local:null}render()}};
   const fallo=()=>{st.msg='No se pueden leer los datos compartidos. Comprueba que te han dado permiso y recarga.';render()};
@@ -190,7 +191,7 @@ hoy(){
   if(c.ult){const n=diff(hoy(),c.prox);
     r=enRegla(hoy())?'<div class="big">Con la regla</div>':n>=0?`<div class="big">${faltan(c.prox)}</div>Próxima regla prevista: ${fmt(c.prox)}`:`<div class="big">${-n} días de retraso</div>Según la previsión (${fmt(c.prox)})`}
   const h=new Date().getHours(), y=hoy().slice(0,4), p=diff(y+'-01-01',hoy())/diff(y+'-01-01',y+'-12-31');
-  return `<div class="mut">${fmt(hoy())}</div><h1>${h<6?'Buenas noches':h<13?'Buenos días':h<21?'Buenas tardes':'Buenas noches'} 🎀</h1>
+  return `<div class="mut">${fmt(hoy())}</div><h1>${h<6?'Buenas noches':h<13?'Buenos días':h<21?'Buenas tardes':'Buenas noches'}${nombre?', '+esc(nombre):''} 🎀</h1>
   <div class="chips">${Object.keys(MASC).map(k=>`<button data-a="tema" data-t="${k}" class="${D.tema===k?'on':''}">${MASC[k][0]}</button>`).join('')}</div>
   ${escena(p)}
   <div class="cols">${modo==='nube'&&!nombre?`<div class="card"><h2>¿Cómo te llamas?</h2>${inp('nombre','text','Tu nombre')}<button data-a="nombre">Guardar</button></div>`:''}${st.local?`<div class="card"><h2>Datos de este navegador</h2><p class="mut">Súbelos para verlos en todos tus dispositivos. Fechas, planes, gastos, fotos y salud los verá tu pareja.</p><button data-a="subir">Subir mis datos</button></div>`:''}<div class="card"><h2>Regla</h2>${r}</div>${reglaPareja()}
