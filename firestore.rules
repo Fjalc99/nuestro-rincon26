@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /couples/{code} {
+      // Crear una pareja: solo con tu propio uid como único miembro.
+      allow create: if request.auth != null && request.resource.data.members == [request.auth.uid];
+      // Leer el documento (solo contiene uids) para poder unirse con el código.
+      allow get: if request.auth != null;
+      // Unirse: solo si hay hueco (máximo 4 dispositivos: móvil y PC de cada uno) y te añades a ti mismo.
+      allow update: if request.auth != null
+        && resource.data.members.size() < 4
+        && request.resource.data.members == resource.data.members.concat([request.auth.uid]);
+
+      // Ubicaciones y fechas: solo los dos miembros.
+      match /{sub=**} {
+        allow read, write: if request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/couples/$(code)).data.members;
+      }
+    }
+  }
+}

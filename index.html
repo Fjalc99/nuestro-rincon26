@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nuestro rincón</title>
+<meta name="claude:search" content="Agenda personal en español, pensada para ordenador, con paisaje de montañas y mascotas pastel. Incluye calendario, fechas, regla, notas, recuerdos, planes, deseos, tareas, salud, gastos y tablero de sueños. Dos personas pueden compartir los datos. Se pueden hacer copias de seguridad.">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fde8f0;--card:#fffafcee;--ink:#4a1f37;--mut:#8d5f78;--acc:#c13c77;--on:#fff;--per:#f8b9cc;--line:#f3cbdc;--m1:#e7a9cd;--m2:#c98fc4;--suelo:#f9d3e2}
+:root[data-t=nube]{--bg:#ece9fb;--card:#fdfcffee;--ink:#2d2754;--mut:#6c6694;--acc:#6b55c4;--per:#d3c8f7;--line:#d9d2f3;--m1:#bdb3ea;--m2:#9c91d6;--suelo:#dfdaf6}
+:root[data-t=pio]{--bg:#fdf2dc;--card:#fffdf7ee;--ink:#4a3314;--mut:#86693f;--acc:#a85f0a;--per:#fbd58f;--line:#f0dcb4;--m1:#efc288;--m2:#dca06a;--suelo:#f7e3b8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Quicksand",system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:20px 16px 100px}
+h1{font:600 2.3rem/1.15 "Playfair Display",Georgia,serif;margin:4px 0 14px}h2{font-size:1.05rem;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:16px;box-shadow:0 6px 18px #7a2b5012}
+.cols{display:grid;gap:0 16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+input,textarea,select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+input[type=checkbox]{width:auto;margin-right:8px;accent-color:var(--acc)}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:9px 16px;background:var(--acc);color:var(--on)}
+button.sec{background:transparent;color:var(--acc);border:1px solid var(--line)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}.mut{color:var(--mut);font-size:.9rem}.hecho{text-decoration:line-through;opacity:.6}
+.big{font-size:1.8rem;font-weight:700;color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 14px}
+.chips button{background:var(--card);color:var(--ink);border:1px solid var(--line)}.chips button.on{background:var(--acc);color:var(--on)}
+.escena{width:100%;height:auto;display:block;border-radius:22px;margin-bottom:16px;border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.grid button{background:transparent;color:var(--ink);padding:0;height:52px;border-radius:12px;border:2px solid transparent;position:relative}
+.grid button.p{background:var(--per)}.grid button.f{border:2px dashed var(--acc)}
+.grid button.hoy{font-weight:800;text-decoration:underline}.grid button.sel{border:2px solid var(--acc)}
+.grid button.ev::after{content:"";position:absolute;bottom:4px;left:calc(50% - 3px);width:6px;height:6px;border-radius:3px;background:var(--acc)}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}.fotos img{width:100%;border-radius:14px;display:block;margin-bottom:8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;overflow-x:auto;background:var(--bg);border-top:1px solid var(--line);z-index:2}
+nav button{flex:1 0 74px;background:transparent;color:var(--mut);padding:8px 2px;font-size:.75rem;border-radius:14px}
+nav button b{display:block;font-size:1.3rem}nav button.on{background:var(--acc);color:var(--on)}
+nav .marca{display:none}
+@media(min-width:800px){
+nav{top:14px;bottom:14px;left:14px;right:auto;width:210px;flex-direction:column;border:1px solid var(--line);border-radius:24px;padding:14px;gap:4px;overflow-y:auto}
+nav button{flex:0 0 auto;text-align:left;font-size:1rem;padding:10px 14px}nav button b{display:inline;font-size:1.05rem;margin-right:10px}
+nav .marca{display:block;font:600 1.4rem "Playfair Display",Georgia,serif;padding:4px 10px 14px}
+body{padding-left:238px}main{padding:24px 28px 40px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script src="firebase.js"></script>
+<script>
+const KEY='rincon-v1', app=document.getElementById('app');
+const VACIO=()=>({fechas:[],reglas:[],notas:[],historia:[],planes:[],deseos:[],tareas:[],gastos:[],fotos:[],salud:{},ahorro:{meta:0,llevo:0},tema:'fresi'});
+let D=VACIO(), ok=true;
+try{const s=localStorage.getItem(KEY); if(s) D=Object.assign(D,JSON.parse(s))}catch(e){ok=false}
+const COMUN=['fechas','historia','planes','deseos','tareas','gastos','fotos'];
+let modo=window.claude?.use?'cargando':'local', db=null, files=null, yo=null, nombre='', pareja=[], comparte=false, cola=Promise.resolve();
+const known={}, vistos=new Set();
+const save=()=>{if(modo==='nube'){sync();return true}
+  try{localStorage.setItem(KEY,JSON.stringify(D));return true}catch(e){st.msg='No se ha podido guardar: puede que no quede espacio.';return false}};
+const escribir=f=>{cola=cola.then(f).catch(()=>{st.msg='No se ha podido guardar en la nube. Revisa la conexión o los permisos y vuelve a intentarlo.';render()})};
+const miPriv=()=>({reglas:D.reglas,notas:D.notas,tema:D.tema,nombre,comparte});
+const miSalud=()=>Object.assign({nombre,dias:D.salud},comparte?{reglas:D.reglas}:{});
+async function conFoto(o){
+  for(const c of['foto','src']) if(o[c]?.startsWith('data:')){
+    if(!files){o[c]='';st.msg='Con tu permiso actual no se pueden subir fotos.';continue}
+    const bin=atob(o[c].split(',')[1]), u=Uint8Array.from(bin,ch=>ch.charCodeAt(0));
+    o[c]=(await files.upload(new Blob([u],{type:'image/jpeg'}))).url}
+  return o}
+function sync(){
+  for(const k of COMUN){
+    const ahora=new Map(D[k].map(i=>[i.id,JSON.stringify(i)])), antes=known[k]||new Map();
+    for(const[id,j]of ahora) if(antes.get(id)!==j) escribir(async()=>db.collection(k).doc(id).set(await conFoto(JSON.parse(j))));
+    for(const[id,j]of antes) if(!ahora.has(id)) escribir(async()=>{await db.collection(k).doc(id).delete();
+      const o=JSON.parse(j), url=o.foto||o.src; if(files&&url?.startsWith('/_blob/')) await files.delete(url).catch(()=>{})});
+    known[k]=ahora}
+  for(const[k,ref,val]of[['priv',db.doc('data/users/'+yo+'/main'),miPriv()],['salud',db.doc('salud/'+yo),miSalud()],['ahorro',db.doc('conf/ahorro'),D.ahorro]]){
+    const j=JSON.stringify(val); if(known[k]!==j){known[k]=j;const v=JSON.parse(j);escribir(()=>ref.set(v))}}
+}
+async function conectar(){
+  if(modo!=='cargando')return;
+  const local=JSON.parse(JSON.stringify(D));
+  try{db=await claude.use('db');const user=await claude.use('user');yo=await user?.id();files=await claude.use('assets')}catch(e){}
+  if(!db||!yo){modo='local';render();return}
+  D=VACIO();D.tema=local.tema;
+  const aviso=setTimeout(()=>{st.msg='Todavía no se pueden cargar vuestros datos.';render()},10000);
+  const listo=(k,snap)=>{if(snap.metadata.fromCache&&modo!=='nube')return false;vistos.add(k);return true};
+  const fin=()=>{if(vistos.size===COMUN.length+3){if(modo!=='nube'){modo='nube';st.msg='';clearTimeout(aviso);
+      const hay=COMUN.some(k=>local[k].length)||local.reglas.length||local.notas.length||Object.keys(local.salud).length;
+      st.local=hay&&!known.priv?local:null}render()}};
+  const fallo=()=>{st.msg='No se pueden leer los datos compartidos. Comprueba que te han dado permiso y recarga.';render()};
+  const copia=o=>JSON.parse(JSON.stringify(o));
+  for(const k of COMUN) db.collection(k).onSnapshot(q=>{if(!listo(k,q))return;
+    D[k]=q.docs.map(d=>copia(d.data()));known[k]=new Map(D[k].map(i=>[i.id,JSON.stringify(i)]));fin()},fallo);
+  db.doc('conf/ahorro').onSnapshot(d=>{if(!listo('ahorro',d))return;if(d.exists){D.ahorro=copia(d.data());known.ahorro=JSON.stringify(D.ahorro)}else known.ahorro=JSON.stringify(D.ahorro);fin()},fallo);
+  db.collection('salud').onSnapshot(q=>{if(!listo('salud',q))return;
+    pareja=q.docs.filter(d=>d.id!==yo).map(d=>d.data());const mio=q.docs.find(d=>d.id===yo);
+    if(mio){D.salud=copia(mio.data().dias||{})} known.salud=mio?JSON.stringify(miSalud()):known.salud;fin()},fallo);
+  db.doc('data/users/'+yo+'/main').onSnapshot(d=>{if(!listo('priv',d))return;
+    if(d.exists){const p=copia(d.data());D.reglas=p.reglas||[];D.notas=p.notas||[];D.tema=MASC[p.tema]?p.tema:'fresi';nombre=p.nombre||'';comparte=!!p.comparte;known.priv=JSON.stringify(miPriv())}fin()},fallo);
+}
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const par=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const add=(s,n)=>{const d=par(s);d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((par(b)-par(a))/864e5);
+const hoy=()=>iso(new Date());
+const fmt=s=>par(s).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let st={tab:'hoy',sel:hoy(),mes:hoy().slice(0,7),draft:{},arm:null,msg:''};
+
+function ciclo(){
+  const r=D.reglas.map(x=>x.ini).sort(), g=[];
+  for(let i=1;i<r.length;i++){const n=diff(r[i-1],r[i]); if(n>=15&&n<=60) g.push(n)}
+  const u=g.slice(-6), largo=u.length?Math.round(u.reduce((a,b)=>a+b,0)/u.length):28;
+  const durs=D.reglas.filter(x=>x.fin).slice(-6).map(x=>diff(x.ini,x.fin)+1);
+  const dur=durs.length?Math.round(durs.reduce((a,b)=>a+b,0)/durs.length):5;
+  const ult=r[r.length-1];
+  return {largo,dur,ult,datos:u.length,prox:ult?add(ult,largo):null};
+}
+const enRegla=s=>D.reglas.some(x=>s>=x.ini&&s<=(x.fin||add(x.ini,ciclo().dur-1)));
+function prevista(s){const c=ciclo(); if(!c.prox||s<c.prox) return false; const n=diff(c.prox,s); return n<c.largo*12&&n%c.largo<c.dur}
+const toca=(f,s)=>f.anual?(f.fecha.slice(5)===s.slice(5)&&s>=f.fecha):f.fecha===s;
+function siguiente(f){
+  if(!f.anual) return f.fecha>=hoy()?f.fecha:null;
+  if(f.fecha>=hoy()) return f.fecha;
+  let y=+hoy().slice(0,4);
+  for(let i=0;i<9;i++,y++){const s=y+f.fecha.slice(4); if(s>=hoy()&&iso(par(s))===s) return s}
+  return null;
+}
+const faltan=s=>{const n=diff(hoy(),s);return n===0?'¡Hoy!':n===1?'Mañana':'En '+n+' días'};
+const del=(t,id)=>`<button class="sec" data-a="del" data-t="${t}" data-id="${id}">${st.arm===id?'¿Seguro?':'Borrar'}</button>`;
+const inp=(k,type,ph)=>`<input data-k="${k}" type="${type}" placeholder="${ph||''}" aria-label="${ph||'Fecha'}" value="${esc(st.draft[k]||'')}">`;
+const filaF=(f,s)=>`<div class="row"><div><b>${esc(f.titulo)}</b><div class="mut">${s?fmt(s)+' · '+faltan(s):fmt(f.fecha)}${f.anual?' · cada año':''}</div></div>${del('fechas',f.id)}</div>`;
+const formF=()=>`${inp('titulo','text','Qué se celebra o qué hay')}<label style="display:block;margin-bottom:8px"><input type="checkbox" data-k="anual" ${st.draft.anual?'checked':''}>Se repite cada año</label>`;
+
+
+const MASC={
+ fresi:['Fresi',`<path d="M0-30C24-36 36-14 26 6 18 24 6 32 0 32S-18 24-26 6C-36-14-24-36 0-30Z" fill="#ee6c8c"/><path d="M-18-28L-6-24 0-40 6-24 18-28 10-18H-10Z" fill="#6fae6a"/><g fill="#ffe7a8"><circle cx="-16" cy="-6" r="2"/><circle cx="17" cy="-8" r="2"/><circle cx="0" cy="22" r="2"/></g>`],
+ nube:['Nube',`<g fill="#fff" stroke="#b8abe6" stroke-width="2"><circle cx="-18" cy="6" r="18"/><circle cx="18" cy="6" r="18"/><circle cx="0" cy="-10" r="22"/></g><ellipse cx="0" cy="10" rx="26" ry="15" fill="#fff"/>`],
+ pio:['Pío',`<circle r="30" fill="#ffd45c"/><path d="M-4-29Q-2-44 10-40Q2-38 4-29" fill="#f2b632"/><path d="M-6 6H6L0 14Z" fill="#e8862e"/>`]};
+const cara=k=>MASC[k][1]+`<g fill="#3d2433"><circle cx="-10" cy="0" r="3.5"/><circle cx="10" cy="0" r="3.5"/></g><g fill="#ff8fa8" opacity=".7"><circle cx="-17" cy="8" r="4"/><circle cx="17" cy="8" r="4"/></g>`+(k==='pio'?'':'<path d="M-5 8Q0 13 5 8" fill="none" stroke="#3d2433" stroke-width="2"/>');
+const CAMINO=[[150,285],[330,292],[520,268],[560,235],[440,208],[420,172],[540,148],[520,112],[500,78]];
+function punto(p){const t=p*(CAMINO.length-1),i=Math.min(Math.floor(t),CAMINO.length-2),f=t-i,a=CAMINO[i],b=CAMINO[i+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
+function escena(p){
+ const [x,y]=punto(p), arbol=(x,y,c)=>`<rect x="${x-2}" y="${y}" width="4" height="20" fill="#a9708c"/><circle cx="${x}" cy="${y}" r="15" fill="${c}"/>`;
+ const bandera=(x,y)=>`<path d="M${x} ${y}v-26l20 7-20 7" fill="#fff" stroke="var(--acc)" stroke-width="2"/>`;
+ return `<svg class="escena" viewBox="0 -30 900 360" role="img" aria-label="Camino del año: ${Math.round(p*100)}% recorrido" style="background:var(--bg)">
+ <circle cx="180" cy="90" r="38" fill="#ffe3a3"/><g fill="#fff"><ellipse cx="300" cy="55" rx="55" ry="16"/><ellipse cx="325" cy="45" rx="28" ry="18"/><ellipse cx="700" cy="80" rx="60" ry="15"/></g>
+ <path d="M-20 290L150 110 320 290ZM600 290L760 120 940 290Z" fill="var(--m1)"/><path d="M240 290L500 60 760 290Z" fill="var(--m2)"/><path d="M500 60L445 109 470 103 492 118 515 101 555 109Z" fill="#fff"/>
+ <rect y="280" width="900" height="50" fill="var(--suelo)"/>
+ <polyline points="${CAMINO.join(' ')}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 13"/>
+ ${bandera(500,70)}${bandera(560,235)}${bandera(420,172)}
+ ${arbol(40,265,'#f4a6c4')}${arbol(75,275,'#c9aef0')}${arbol(660,268,'#f4a6c4')}${arbol(855,262,'#c9aef0')}${arbol(885,272,'#f4a6c4')}
+ <g transform="translate(730,235)"><rect width="85" height="60" fill="#fff"/><path d="M-10 2L42-35 95 2Z" fill="var(--acc)"/><rect x="12" y="28" width="20" height="32" rx="10" fill="var(--acc)"/><rect x="48" y="18" width="24" height="20" rx="3" fill="#ffd98a"/></g>
+ <g transform="translate(${x},${y-22})">${cara(D.tema)}</g>
+ <g transform="translate(${x},${y-78})"><rect x="-28" y="-14" width="56" height="26" rx="13" fill="#fff"/><text text-anchor="middle" y="5" font-size="15" font-weight="700" fill="#4a1f37">${Math.round(p*100)}%</text></g></svg>`}
+const eur=c=>(c/100).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
+const cent=v=>Math.round(parseFloat((v||'').replace(',','.'))*100);
+const salud=()=>D.salud[hoy()]||{agua:0,animo:'',sueno:'',dolor:''};
+const lista=(t,titulo,ph)=>`<h1>${titulo}</h1><div class="card">${inp(t,'text',ph)}<button data-a="item" data-t="${t}">Añadir</button></div>
+<div class="card">${D[t].map(i=>`<div class="row"><label class="${i.ok?'hecho':''}"><input type="checkbox" data-a="ok" data-t="${t}" data-id="${i.id}" ${i.ok?'checked':''}>${esc(i.texto)}${firma(i)}</label>${del(t,i.id)}</div>`).join('')||'<span class="mut">Todavía no hay nada.</span>'}</div>`;
+const chips=(campo,ops,h)=>`<div class="chips">${ops.map(o=>`<button data-a="salud" data-t="${campo}" data-id="${o}" class="${h[campo]===o?'on':''}">${o}</button>`).join('')}</div>`;
+const firma=i=>i.por?` <span class="mut">· ${esc(i.por)}</span>`:'';
+const resumen=x=>x?`${esc(x.animo||'')} ${+x.agua||0} vasos${x.sueno?' · '+esc(x.sueno)+' h de sueño':''}${x.dolor?' · dolor: '+esc(x.dolor):''}`:'Sin apuntar';
+const dePareja=()=>pareja.map(p=>`<div class="card"><h2>${esc(p.nombre||'Tu pareja')}</h2><p>Hoy: ${resumen(p.dias?.[hoy()])}</p>${Object.keys(p.dias||{}).sort().reverse().filter(d=>d!==hoy()).slice(0,7).map(d=>`<div class="row"><span>${fmt(d)}</span><span>${resumen(p.dias[d])}</span></div>`).join('')}</div>`).join('')||'<div class="card"><span class="mut">Cuando tu pareja apunte algo, saldrá aquí.</span></div>';
+function reglaPareja(){return pareja.filter(p=>p.reglas?.length).map(p=>{const m=D.reglas;D.reglas=p.reglas;const c=ciclo(),en=enRegla(hoy());D.reglas=m;
+  return `<div class="card"><h2>Regla de ${esc(p.nombre||'tu pareja')}</h2>${en?'<div class="big">Con la regla</div>':`Próxima prevista: <b>${fmt(c.prox)}</b>`}</div>`}).join('')}
+const V={
+historia(){return `<h1>Nuestra historia 💞</h1><div class="card">${inp('htit','text','Qué pasó')}${inp('hfecha','date')}<textarea data-k="htxt" rows="3" placeholder="Cuéntalo…" aria-label="Recuerdo">${esc(st.draft.htxt||'')}</textarea><span class="mut">Foto (opcional)</span><input type="file" accept="image/*" data-foto="historia" aria-label="Foto del recuerdo">${st.draft.hfoto?`<img src="${esc(st.draft.hfoto)}" alt="Foto elegida" style="max-width:160px;border-radius:12px;display:block;margin-bottom:8px">`:''}<button data-a="recuerdo">Guardar momento</button></div>
+<div class="fotos">${[...D.historia].sort((a,b)=>a.fecha<b.fecha?1:-1).map(m=>`<div class="card">${m.foto?`<img src="${esc(m.foto)}" alt="">`:''}<h2>${esc(m.titulo)}</h2><div class="mut">${fmt(m.fecha)}</div><p style="white-space:pre-wrap">${esc(m.texto)}</p>${del('historia',m.id)}</div>`).join('')}</div>`},
+planes(){return lista('planes','Planes juntos 🎯','Un sitio, viaje, peli o restaurante')},
+deseos(){return lista('deseos','Lista de deseos 🎁','Algo que te gustaría')},
+tareas(){return lista('tareas','Tareas ✅','Algo pendiente')},
+salud(){const h=salud();return `<h1>Salud 💗</h1><h2>${esc(nombre||'Tú')}</h2><div class="cols"><div class="card"><h2>Agua de hoy</h2><div class="big">${h.agua} vasos</div><button class="sec" data-a="agua" data-n="-1">Quitar</button> <button data-a="agua" data-n="1">Un vaso más</button></div>
+<div class="card"><h2>Ánimo</h2>${chips('animo',['😄','🙂','😐','😔','😣'],h)}</div>
+<div class="card"><h2>Horas de sueño</h2>${chips('sueno',['4','5','6','7','8','9'],h)}</div>
+<div class="card"><h2>Dolor de regla</h2>${chips('dolor',['Nada','Leve','Medio','Fuerte'],h)}</div></div>
+${modo==='nube'?dePareja():''}<div class="card"><h2>Mis días apuntados</h2>${Object.keys(D.salud).sort().reverse().slice(0,14).map(d=>{const x=D.salud[d];return `<div class="row"><span>${fmt(d)}</span><span>${x.animo||''} ${x.agua} vasos${x.sueno?' · '+x.sueno+' h':''}${x.dolor?' · dolor: '+x.dolor:''}</span></div>`}).join('')||'<span class="mut">Sin registros todavía.</span>'}</div>`},
+dinero(){const tot=D.gastos.filter(g=>g.dia.startsWith(hoy().slice(0,7))).reduce((a,g)=>a+g.cent,0), a=D.ahorro;
+return `<h1>Dinero 💶</h1><div class="cols"><div class="card"><h2>Gastado este mes</h2><div class="big">${eur(tot)}</div>${inp('gconc','text','Concepto')}${inp('gimp','text','Importe en euros')}<button data-a="gasto">Apuntar gasto</button></div>
+<div class="card"><h2>Ahorro para un viaje</h2><div class="big">${eur(a.llevo)}</div><div class="mut">de ${eur(a.meta)}</div><progress max="${a.meta||1}" value="${a.llevo}" style="width:100%"></progress>${inp('ameta','text','Objetivo en euros')}<button class="sec" data-a="ameta">Fijar objetivo</button>${inp('asuma','text','Cantidad que añades')}<button data-a="asuma">Sumar</button></div></div>
+<div class="card">${[...D.gastos].reverse().map(g=>`<div class="row"><div><b>${esc(g.texto)}</b>${firma(g)}<div class="mut">${fmt(g.dia)}</div></div><div>${eur(g.cent)} ${del('gastos',g.id)}</div></div>`).join('')||'<span class="mut">Sin gastos apuntados.</span>'}</div>`},
+suenos(){return `<h1>Tablero de sueños 🌈</h1><div class="card"><h2>Añadir una foto</h2><input type="file" accept="image/*" data-foto="fotos" aria-label="Elegir foto"></div><div class="fotos">${D.fotos.map(f=>`<div class="card"><img src="${esc(f.src)}" alt="Foto del tablero">${del('fotos',f.id)}</div>`).join('')}</div>`},
+hoy(){
+  const c=ciclo(), prox=D.fechas.map(f=>[f,siguiente(f)]).filter(x=>x[1]).sort((a,b)=>a[1]<b[1]?-1:1).slice(0,3);
+  let r='Apunta la primera regla para ver la previsión.';
+  if(c.ult){const n=diff(hoy(),c.prox);
+    r=enRegla(hoy())?'<div class="big">Con la regla</div>':n>=0?`<div class="big">${faltan(c.prox)}</div>Próxima regla prevista: ${fmt(c.prox)}`:`<div class="big">${-n} días de retraso</div>Según la previsión (${fmt(c.prox)})`}
+  const h=new Date().getHours(), y=hoy().slice(0,4), p=diff(y+'-01-01',hoy())/diff(y+'-01-01',y+'-12-31');
+  return `<div class="mut">${fmt(hoy())}</div><h1>${h<6?'Buenas noches':h<13?'Buenos días':h<21?'Buenas tardes':'Buenas noches'} 🎀</h1>
+  <div class="chips">${Object.keys(MASC).map(k=>`<button data-a="tema" data-t="${k}" class="${D.tema===k?'on':''}">${MASC[k][0]}</button>`).join('')}</div>
+  ${escena(p)}
+  <div class="cols">${modo==='nube'&&!nombre?`<div class="card"><h2>¿Cómo te llamas?</h2>${inp('nombre','text','Tu nombre')}<button data-a="nombre">Guardar</button></div>`:''}${st.local?`<div class="card"><h2>Datos de este navegador</h2><p class="mut">Súbelos para verlos en todos tus dispositivos. Fechas, planes, gastos, fotos y salud los verá tu pareja.</p><button data-a="subir">Subir mis datos</button></div>`:''}<div class="card"><h2>Regla</h2>${r}</div>${reglaPareja()}
+  <div class="card"><h2>Próximas fechas</h2>${prox.map(x=>filaF(...x)).join('')||'<span class="mut">Todavía no hay ninguna. Añade un cumpleaños o un aniversario.</span>'}</div>
+  <div class="card"><h2>Copia de seguridad</h2><p class="mut">${modo==='nube'?'Vuestros datos se guardan en la nube. Puedes copiar un texto de respaldo.':'Los datos se guardan solo en este navegador. Copia el texto y guárdalo de vez en cuando.'}</p>
+  <button data-a="copiar">Copiar mis datos</button>${inp('copia','text','Pega aquí una copia para recuperarla')}<button class="sec" data-a="rest">${st.arm==='rest'?'Sustituirá lo actual. ¿Seguro?':'Recuperar copia'}</button></div></div>`},
+cal(){
+  const [y,m]=st.mes.split('-').map(Number), ini=(new Date(y,m-1,1).getDay()+6)%7, n=new Date(y,m,0).getDate();
+  let g=['L','M','X','J','V','S','D'].map(d=>`<span class="mut">${d}</span>`).join('')+'<span></span>'.repeat(ini);
+  for(let d=1;d<=n;d++){const s=st.mes+'-'+String(d).padStart(2,'0'), p=enRegla(s);
+    g+=`<button data-a="dia" data-d="${s}" aria-label="${fmt(s)}" class="${p?'p':prevista(s)?'f':''} ${s===hoy()?'hoy':''} ${s===st.sel?'sel':''} ${D.fechas.some(f=>toca(f,s))?'ev':''}">${d}</button>`}
+  const t=new Date(y,m-1,1).toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+  const del_dia=D.fechas.filter(f=>toca(f,st.sel));
+  return `<h1>Calendario</h1><div class="card"><div class="row"><button class="sec" data-a="mes" data-n="-1" aria-label="Mes anterior">‹</button><b>${t}</b><button class="sec" data-a="mes" data-n="1" aria-label="Mes siguiente">›</button></div><div class="grid">${g}</div>
+  <p class="mut">Relleno: regla · Línea discontinua: prevista · Punto: fecha apuntada</p></div>
+  <div class="card"><h2>${fmt(st.sel)}</h2>${del_dia.map(f=>filaF(f)).join('')}${formF()}<button data-a="fecha" data-d="${st.sel}">Apuntar este día</button></div>`},
+fechas(){
+  const l=D.fechas.map(f=>[f,siguiente(f)]).sort((a,b)=>(a[1]||'9')<(b[1]||'9')?-1:1);
+  return `<h1>Fechas</h1><div class="card">${formF()}${inp('fecha','date')}<button data-a="fecha">Guardar fecha</button></div>
+  <div class="card">${l.map(x=>filaF(...x)).join('')||'<span class="mut">Sin fechas todavía.</span>'}</div>`},
+regla(){
+  const c=ciclo(), l=[...D.reglas].sort((a,b)=>a.ini<b.ini?1:-1);
+  return `<h1>Regla</h1><div class="card"><h2>Apuntar una regla</h2><span class="mut">Primer día</span>${inp('ini','date')}<span class="mut">Último día (puedes dejarlo vacío)</span>${inp('fin','date')}<button data-a="regla">Guardar</button></div>
+  ${modo==='nube'?`<div class="card"><h2>Compartir con mi pareja</h2><p class="mut">${comparte?'Tu pareja puede ver tus reglas.':'Ahora solo las ves tú.'}</p><button data-a="comparte">${comparte?'Dejar de compartir':'Compartir mi regla'}</button></div>`:''}${reglaPareja()}
+  <div class="card">Ciclo: <b>${c.largo} días</b> · Duración: <b>${c.dur} días</b><p class="mut">${c.datos?'Media de tus últimos ciclos.':'Valor orientativo hasta tener dos reglas apuntadas.'} La previsión es una estimación y no sirve como método anticonceptivo.</p></div>
+  <div class="card">${l.map(x=>`<div class="row"><div><b>${fmt(x.ini)}</b><div class="mut">${x.fin?'hasta el '+fmt(x.fin):'sin último día'}</div></div><div>${x.fin?'':`<button data-a="fin" data-id="${x.id}">Terminó hoy</button> `}${del('reglas',x.id)}</div></div>`).join('')||'<span class="mut">Sin registros todavía.</span>'}</div>`},
+notas(){
+  return `<h1>Notas</h1><div class="card">${inp('ntit','text','Título')}<textarea data-k="ntxt" rows="4" placeholder="Escribe aquí…" aria-label="Texto de la nota">${esc(st.draft.ntxt||'')}</textarea><button data-a="nota">Guardar nota</button></div>
+  ${D.notas.map(n=>`<div class="card"><h2>${esc(n.titulo||'Sin título')}</h2><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.texto)}</div><div class="row"><span class="mut">${fmt(n.fecha)}</span>${del('notas',n.id)}</div></div>`).join('')}`}
+};
+const tabs=[['hoy','🏠','Hoy'],['cal','📅','Calendario'],['fechas','🎉','Fechas'],['regla','🩸','Regla'],['notas','📝','Notas'],['historia','💞','Historia'],['planes','🎯','Planes'],['deseos','🎁','Deseos'],['tareas','✅','Tareas'],['salud','💗','Salud'],['dinero','💶','Dinero'],['suenos','🌈','Sueños']];
+function render(){
+  if(modo==='cargando'){app.innerHTML='<div class="card" role="status">'+esc(st.msg||'Cargando vuestros datos…')+'</div>';return}
+  const f=document.activeElement, k=f?.dataset?.k, pos=k?f.selectionStart:null;
+  queueMicrotask(()=>{const e=k&&app.querySelector(`[data-k="${k}"]`);if(e&&document.activeElement!==e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}});
+  app.innerHTML=(ok?'':'<div class="card">Este navegador no permite guardar: los datos se perderán al cerrar.</div>')+(st.msg?`<div class="card" role="status">${esc(st.msg)}</div>`:'')+V[st.tab]();
+  document.documentElement.dataset.t=D.tema;
+  document.getElementById('nav').innerHTML='<div class="marca">🎀 2027</div>'+tabs.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${st.tab===t[0]?'on':''}"><b>${t[1]}</b>${t[2]}</button>`).join('');
+}
+function fusionar(j){
+  for(const k of[...COMUN,'reglas','notas']){const ids=new Set(D[k].map(i=>i.id));D[k]=D[k].concat((j[k]||[]).filter(i=>i&&/^[a-z0-9]+$/.test(i.id)&&!ids.has(i.id)))}
+  D.salud=Object.assign({},j.salud,D.salud);if(!D.ahorro.meta&&!D.ahorro.llevo&&j.ahorro)D.ahorro=j.ahorro}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+app.addEventListener('input',e=>{const k=e.target.dataset.k;if(k)st.draft[k]=e.target.type==='checkbox'?e.target.checked:e.target.value});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]'); if(!b||modo==='cargando')return;
+  const {a,t,id,d,n}=b.dataset, x=st.draft; st.msg='';
+  const arm=st.arm; st.arm=null;
+  if(a==='tab'){st.tab=t;scrollTo(0,0)}
+  if(a==='dia')st.sel=d;
+  if(a==='mes'){const q=par(st.mes+'-01');q.setMonth(q.getMonth()+ +n);st.mes=iso(q).slice(0,7)}
+  if(a==='del'){if(arm===id){D[t]=D[t].filter(i=>i.id!==id);save()}else st.arm=id}
+  if(a==='fecha'){const f=d||x.fecha;
+    if(!x.titulo?.trim()||!f)st.msg='Pon un nombre y una fecha.';
+    else{D.fechas.push({id:uid(),titulo:x.titulo.trim(),fecha:f,anual:!!x.anual});save();delete x.titulo;delete x.fecha;delete x.anual}}
+  if(a==='regla'){
+    if(!x.ini)st.msg='Pon el primer día.';
+    else if(x.ini>hoy())st.msg='El primer día no puede ser futuro.';
+    else if(x.fin&&(x.fin<x.ini||diff(x.ini,x.fin)>14))st.msg='Revisa el último día.';
+    else if(D.reglas.some(r=>r.ini===x.ini))st.msg='Ese día ya está apuntado.';
+    else{D.reglas.push({id:uid(),ini:x.ini,fin:x.fin||''});save();delete x.ini;delete x.fin}}
+  if(a==='fin'){const r=D.reglas.find(r=>r.id===id);if(diff(r.ini,hoy())>14)st.msg='Han pasado demasiados días: bórrala y apúntala con su último día.';else{r.fin=hoy();save()}}
+  if(a==='nota'){if(!x.ntxt?.trim())st.msg='La nota está vacía.';else{D.notas.unshift({id:uid(),titulo:(x.ntit||'').trim(),texto:x.ntxt,fecha:hoy()});save();delete x.ntit;delete x.ntxt}}
+  if(a==='tema'){D.tema=t;save()}
+  if(a==='item'&&x[t]?.trim()){D[t].push({id:uid(),por:nombre,texto:x[t].trim(),ok:false});save();delete x[t]}
+  if(a==='ok'){const q=D[t].find(i=>i.id===id);q.ok=!q.ok;save()}
+  if(a==='recuerdo'){if(!x.htit?.trim()||!x.hfecha)st.msg='Pon qué pasó y la fecha.';
+    else{D.historia.push({id:uid(),por:nombre,titulo:x.htit.trim(),fecha:x.hfecha,texto:x.htxt||'',foto:x.hfoto||''});if(save()){delete x.htit;delete x.hfecha;delete x.htxt;delete x.hfoto}else D.historia.pop()}}
+  if(a==='agua'||a==='salud'){const h=salud();if(a==='agua')h.agua=Math.max(0,h.agua+ +n);else h[t]=id;D.salud[hoy()]=h;save()}
+  if(a==='gasto'){const c=cent(x.gimp);if(!x.gconc?.trim()||!(c>0))st.msg='Pon un concepto y un importe válido.';
+    else{D.gastos.push({id:uid(),por:nombre,texto:x.gconc.trim(),cent:c,dia:hoy()});save();delete x.gconc;delete x.gimp}}
+  if(a==='ameta'||a==='asuma'){const c=cent(x[a]);if(!(c>0))st.msg='Pon un importe válido.';
+    else{if(a==='ameta')D.ahorro.meta=c;else D.ahorro.llevo+=c;save();delete x[a]}}
+  if(a==='nombre'&&x.nombre?.trim()){nombre=x.nombre.trim().slice(0,30);save();delete x.nombre}
+  if(a==='comparte'){comparte=!comparte;save()}
+  if(a==='subir'){fusionar(st.local);st.local=null;save()}
+  if(a==='copiar'){const s=JSON.stringify(D);
+    const fallo=()=>{x.copia=s;st.msg='No se pudo copiar solo: copia el texto del recuadro de abajo.';render()};
+    navigator.clipboard?navigator.clipboard.writeText(s).then(()=>{st.msg='Copiado. Pégalo en un sitio seguro.';render()},fallo):fallo();return}
+  if(a==='rest'){try{const j=JSON.parse(x.copia);if(![j.fechas,j.reglas,j.notas].every(Array.isArray))throw 0;
+    if(arm==='rest'){if(modo==='nube')fusionar(j);else{D=Object.assign(VACIO(),j);if(!MASC[D.tema])D.tema='fresi'}save();delete x.copia;st.msg='Copia recuperada.'}else st.arm='rest'}catch(err){st.msg='Ese texto no es una copia válida.'}}
+  render();
+});
+app.addEventListener('change',e=>{
+  const dest=e.target.dataset.foto, file=dest&&e.target.files[0]; if(!file)return;
+  const url=URL.createObjectURL(file), img=new Image();
+  img.onload=()=>{const k=Math.min(1,600/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    const src=c.toDataURL('image/jpeg',.8);
+    if(dest==='historia')st.draft.hfoto=src;else{D.fotos.push({id:uid(),src});if(!save())D.fotos.pop()}
+    render()};
+  img.onerror=()=>{st.msg='No se pudo abrir esa imagen.';render()};
+  img.src=url;
+});
+window.claude?.hot?.snapshot(()=>st);
+const boot=p=>{if(p&&p.draft)st=p;render();conectar()};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+</script>
+</body>
+</html>
