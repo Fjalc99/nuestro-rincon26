@@ -55,10 +55,10 @@ body{padding-left:238px}main{padding:24px 28px 40px}}
 <script src="firebase.js"></script>
 <script>
 const KEY='rincon-v1', app=document.getElementById('app');
-const VACIO=()=>({fechas:[],reglas:[],notas:[],historia:[],planes:[],deseos:[],tareas:[],gastos:[],fotos:[],salud:{},ahorro:{meta:0,llevo:0},tema:'fresi'});
+const VACIO=()=>({antojos:[],fechas:[],reglas:[],notas:[],historia:[],planes:[],deseos:[],tareas:[],gastos:[],fotos:[],salud:{},ahorro:{meta:0,llevo:0},tema:'fresi'});
 let D=VACIO(), ok=true;
 try{const s=localStorage.getItem(KEY); if(s) D=Object.assign(D,JSON.parse(s))}catch(e){ok=false}
-const COMUN=['fechas','historia','planes','deseos','tareas','gastos','fotos'];
+const COMUN=['antojos','fechas','historia','planes','deseos','tareas','gastos','fotos'];
 let modo=window.claude?.use?'cargando':'local', db=null, files=null, yo=null, nombre='', pareja=[], comparte=false, cola=Promise.resolve();
 const known={}, vistos=new Set();
 const save=()=>{if(modo==='nube'){sync();return true}
@@ -204,6 +204,30 @@ function calRegla(){
     <p class="mut">⚠️ Es una estimación por fechas: la ovulación puede adelantarse o retrasarse. No hay días seguros y no sirve como anticonceptivo. Usad protección; si hubo un riesgo, preguntad en la farmacia por la píldora del día después cuanto antes.</p></div>`;
   } finally {D.reglas=mias}
 }
+// Avisos al móvil: cada persona tiene un canal de ntfy que sale de vuestro código y su nombre.
+const temas={};
+async function tema(id){
+  const code=localStorage.getItem('rincon-code'); if(!code) return '';
+  if(!temas[id]){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('chocolate:'+code+':'+id));
+    temas[id]='rincon-'+[...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}
+  return temas[id];
+}
+const idDe=n=>n.normalize('NFD').replace(/[^a-zA-Z0-9]/g,'').toLowerCase().slice(0,20);
+function pedidos(){return D.antojos.slice(-3).reverse().map(a=>{const mio=a.de===yo;
+  return `<div class="row"><span>${mio?(a.ok?'💝 Tu chocolate va de camino':'🍫 Has pedido chocolate'):`🍫 <b>${esc(a.por||'Tu pareja')}</b> quiere chocolate${a.ok?' · atendido':''}`} <span class="mut">· ${esc(a.hora||'')}</span></span><span>${!mio&&!a.ok?`<button data-a="voy" data-id="${esc(a.id)}">¡Voy!</button> `:''}${del('antojos',a.id)}</span></div>`}).join('')}
+function chocolate(){
+  if(modo!=='nube') return '';
+  tema(yo).then(t=>{const e=document.getElementById('canal');if(e)e.textContent=t});
+  return `<div class="card"><h2>Antojo 🍫</h2><button data-a="choco">Pedir chocolate</button>${pedidos()}
+  <details style="margin-top:10px"><summary>Recibir avisos en mi móvil</summary><p class="mut">Instala la app gratuita <b>ntfy</b>, pulsa + y suscríbete a este canal (no lo compartas):</p><p id="canal" style="user-select:all;overflow-wrap:anywhere"><b></b></p></details></div>`;
+}
+async function avisar(){
+  const otros=[...new Set(pareja.map(p=>idDe(p.nombre||'')).filter(Boolean))];
+  try{for(const id of otros){const r=await fetch('https://ntfy.sh/'+await tema(id),{method:'POST',body:'🍫 '+(nombre||'Tu pareja')+' quiere chocolate'});if(!r.ok)throw 0}
+    st.msg=otros.length?'Pedido enviado 🍫':'Guardado. Tu pareja todavía no ha entrado con el código.'}
+  catch(e){st.msg='Guardado en la página, pero no se ha podido enviar el aviso al móvil.'}
+  render();
+}
 const V={
 historia(){return `<h1>Nuestra historia 💞</h1><div class="card">${inp('htit','text','Qué pasó')}${inp('hfecha','date')}<textarea data-k="htxt" rows="3" placeholder="Cuéntalo…" aria-label="Recuerdo">${esc(st.draft.htxt||'')}</textarea><span class="mut">Foto (opcional)</span><input type="file" accept="image/*" data-foto="historia" aria-label="Foto del recuerdo">${st.draft.hfoto?`<img src="${esc(st.draft.hfoto)}" alt="Foto elegida" style="max-width:160px;border-radius:12px;display:block;margin-bottom:8px">`:''}<button data-a="recuerdo">Guardar momento</button></div>
 <div class="fotos">${[...D.historia].sort((a,b)=>a.fecha<b.fecha?1:-1).map(m=>`<div class="card">${m.foto?`<img src="${esc(m.foto)}" alt="">`:''}<h2>${esc(m.titulo)}</h2><div class="mut">${fmt(m.fecha)}</div><p style="white-space:pre-wrap">${esc(m.texto)}</p>${del('historia',m.id)}</div>`).join('')}</div>`},
@@ -229,7 +253,7 @@ hoy(){
   return `<div class="mut">${fmt(hoy())}</div><h1>${h<6?'Buenas noches':h<13?'Buenos días':h<21?'Buenas tardes':'Buenas noches'}${nombre?', '+esc(nombre):''} 🎀</h1>
   <div class="chips">${Object.keys(MASC).map(k=>`<button data-a="tema" data-t="${k}" class="${D.tema===k?'on':''}">${MASC[k][0]}</button>`).join('')}</div>
   ${escena(p)}
-  <div class="cols">${modo==='nube'&&!nombre?`<div class="card"><h2>¿Cómo te llamas?</h2>${inp('nombre','text','Tu nombre')}<button data-a="nombre">Guardar</button></div>`:''}${st.local?`<div class="card"><h2>Datos de este navegador</h2><p class="mut">Súbelos para verlos en todos tus dispositivos. Fechas, planes, gastos, fotos y salud los verá tu pareja.</p><button data-a="subir">Subir mis datos</button></div>`:''}<div class="card"><h2>Regla</h2>${r}</div>${reglaPareja()}
+  <div class="cols">${D.antojos.length?`<div class="card"><h2>Antojos 🍫</h2>${pedidos()}</div>`:''}${modo==='nube'&&!nombre?`<div class="card"><h2>¿Cómo te llamas?</h2>${inp('nombre','text','Tu nombre')}<button data-a="nombre">Guardar</button></div>`:''}${st.local?`<div class="card"><h2>Datos de este navegador</h2><p class="mut">Súbelos para verlos en todos tus dispositivos. Fechas, planes, gastos, fotos y salud los verá tu pareja.</p><button data-a="subir">Subir mis datos</button></div>`:''}<div class="card"><h2>Regla</h2>${r}</div>${reglaPareja()}
   <div class="card"><h2>Próximas fechas</h2>${prox.map(x=>filaF(...x)).join('')||'<span class="mut">Todavía no hay ninguna. Añade un cumpleaños o un aniversario.</span>'}</div>
   <div class="card"><h2>Copia de seguridad</h2><p class="mut">${modo==='nube'?'Vuestros datos se guardan en la nube. Puedes copiar un texto de respaldo.':'Los datos se guardan solo en este navegador. Copia el texto y guárdalo de vez en cuando.'}</p>
   <button data-a="copiar">Copiar mis datos</button>${inp('copia','text','Pega aquí una copia para recuperarla')}<button class="sec" data-a="rest">${st.arm==='rest'?'Sustituirá lo actual. ¿Seguro?':'Recuperar copia'}</button></div></div>`},
@@ -249,7 +273,7 @@ fechas(){
   <div class="card">${l.map(x=>filaF(...x)).join('')||'<span class="mut">Sin fechas todavía.</span>'}</div>`},
 regla(){
   const c=ciclo(), l=[...D.reglas].sort((a,b)=>a.ini<b.ini?1:-1);
-  return `<h1>Regla</h1>${calRegla()}<div class="card"><h2>Apuntar una regla</h2><span class="mut">Primer día</span>${inp('ini','date')}<span class="mut">Último día (puedes dejarlo vacío)</span>${inp('fin','date')}<button data-a="regla">Guardar</button></div>
+  return `<h1>Regla</h1>${chocolate()}${calRegla()}<div class="card"><h2>Apuntar una regla</h2><span class="mut">Primer día</span>${inp('ini','date')}<span class="mut">Último día (puedes dejarlo vacío)</span>${inp('fin','date')}<button data-a="regla">Guardar</button></div>
   ${modo==='nube'?`<div class="card"><h2>Compartir con mi pareja</h2><p class="mut">${comparte?'Tu pareja puede ver tus reglas.':'Ahora solo las ves tú.'}</p><button data-a="comparte">${comparte?'Dejar de compartir':'Compartir mi regla'}</button></div>`:''}${reglaPareja()}
   <div class="card">Ciclo: <b>${c.largo} días</b> · Duración: <b>${c.dur} días</b><p class="mut">${c.datos?'Media de tus últimos ciclos.':'Valor orientativo hasta tener dos reglas apuntadas.'} La previsión es una estimación y no sirve como método anticonceptivo.</p></div>
   <div class="card">${l.map(x=>`<div class="row"><div><b>${fmt(x.ini)}</b><div class="mut">${x.fin?'hasta el '+fmt(x.fin):'sin último día'}</div></div><div>${x.fin?'':`<button data-a="fin" data-id="${x.id}">Terminó hoy</button> `}${del('reglas',x.id)}</div></div>`).join('')||'<span class="mut">Sin registros todavía.</span>'}</div>`},
@@ -304,6 +328,10 @@ document.addEventListener('click',e=>{
   if(a==='nombre'&&x.nombre?.trim()){nombre=x.nombre.trim().slice(0,30);save();delete x.nombre}
   if(a==='comparte'){comparte=!comparte;save()}
   if(a==='subir'){fusionar(st.local);st.local=null;save()}
+  if(a==='choco'){
+    if(Date.now()-(st.ultimo||0)<60000)st.msg='Ya lo has pedido, dale un minuto 😄';
+    else{st.ultimo=Date.now();D.antojos.push({id:uid(),de:yo,por:nombre,hora:new Date().toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),ok:false});save();avisar()}}
+  if(a==='voy'){const q=D.antojos.find(i=>i.id===id);if(q){q.ok=true;save()}}
   if(a==='copiar'){const s=JSON.stringify(D);
     const fallo=()=>{x.copia=s;st.msg='No se pudo copiar solo: copia el texto del recuadro de abajo.';render()};
     navigator.clipboard?navigator.clipboard.writeText(s).then(()=>{st.msg='Copiado. Pégalo en un sitio seguro.';render()},fallo):fallo();return}
